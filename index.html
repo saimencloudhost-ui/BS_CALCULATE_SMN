@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laporan BS Cabang — ESB Core</title>
+  <link rel="stylesheet" href="style.css?v=20261223" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-nav">
+      <div class="brand">
+        <h1>Dashboard &amp; Laporan BS Standar</h1>
+        <span>Standar Batas BS: &gt; 2,00% (Merah) • Gudang Outlet</span>
+      </div>
+      <nav class="layer-switch no-print">
+        <button class="layer-btn active" id="navDashboard" onclick="switchLayer('dashboard')">Dashboard Laporan</button>
+        <button class="layer-btn" id="navUpload" onclick="switchLayer('upload')">Upload &amp; Sync Data</button>
+      </nav>
+    </div>
+
+    <div class="controls no-print" id="dashboardControls">
+      <button id="exportBtn" class="btn btn-primary" onclick="exportExcel()">Export Excel (.xlsx)</button>
+      <button class="btn btn-topbar-outline" onclick="window.print()">Cetak</button>
+    </div>
+  </header>
+
+  <!-- ==================== LAYER 1: DASHBOARD LAPORAN ==================== -->
+  <main class="container" id="layerDashboard">
+    <section class="filter-panel-card">
+      <div class="fp-top-row">
+        <div class="fp-controls-group no-print">
+          <div class="fp-field fp-field-branch">
+            <label for="branchSelect">Cabang / Outlet</label>
+            <select id="branchSelect" title="Pilih Cabang"></select>
+          </div>
+          <div class="fp-field">
+            <label for="monthSelectIndo">Periode Bulan &amp; Tahun</label>
+            <div class="fp-period-pair">
+              <select id="monthSelectIndo" onchange="onTopPeriodSelectChange()" title="Pilih Bulan"></select>
+              <select id="yearSelectTop" onchange="onHistoryYearChange(this.value)" title="Pilih Tahun"></select>
+              <span id="yearFillBadge" class="ym-strip-count">0/12 bln</span>
+            </div>
+            <input type="month" id="monthInput" style="display:none;" />
+          </div>
+        </div>
+        <div id="metaInfo" class="fp-meta-chips">Memuat data...</div>
+      </div>
+
+      <div id="savedMonthsBar" class="fp-months-strip no-print" style="display:none;"></div>
+      <div id="txInfo" class="fp-tx-strip" style="display:none;"></div>
+    </section>
+
+    <div id="emptyState" class="empty-state" style="display:none;">
+      <h3>Belum ada data untuk cabang &amp; bulan ini</h3>
+      <p>Silakan buka menu <strong>Upload &amp; Sync Data</strong> di bagian atas untuk mengupload file export ESB atau menarik data via API.</p>
+      <button class="btn btn-primary" onclick="switchLayer('upload')" style="margin-top:8px;">Buka Menu Upload &amp; Sync Data</button>
+    </div>
+
+    <div id="dashboardContent" style="display:none;">
+      <div id="allSyncWarning" class="all-sync-warning" style="display:none;"></div>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Qty Masuk / Produksi (Outlet)</div>
+          <div class="kpi-value" id="kpiQtyIn">0 <span class="kpi-unit">Pcs</span></div>
+          <div class="kpi-sub" id="kpiInSub">Total fisik produk masuk periode ini</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Qty Terjual (Sales)</div>
+          <div class="kpi-value" id="kpiQtySold">0 <span class="kpi-unit">Pcs</span></div>
+          <div class="kpi-sub" id="kpiSoldSub">Total fisik produk terjual</div>
+        </div>
+        <div class="kpi-card bs-ok" id="kpiCardBS">
+          <div class="kpi-label">Total Fisik BS (Batas 2%)</div>
+          <div class="kpi-value" id="kpiQtyBS">0 <span class="kpi-unit">Pcs</span></div>
+          <div class="kpi-sub" id="kpiRatioBS">0% terhadap Masuk</div>
+        </div>
+        <div class="kpi-card kpi-clickable" id="kpiCardOver2" onclick="jumpToOver2Items()" title="Klik untuk melihat daftar jenis menu dengan BS &gt; 2%">
+          <div class="kpi-label">Menu Melewati Batas (BS &gt; 2%)</div>
+          <div class="kpi-value" id="kpiOver2Count">0 <span class="kpi-unit">Jenis Menu</span></div>
+          <div class="kpi-sub" id="kpiItemSub">0 jenis menu aktif</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="tabCategory" onclick="switchTab('tabCategory')">Rekap BS per Kategori</button>
+          <button class="tab-btn" data-tab="tabItem" onclick="switchTab('tabItem')">Rekap BS per Item</button>
+          <button class="tab-btn" id="tabBranchBtn" data-tab="tabBranch" onclick="switchTab('tabBranch')" style="display:none;">Rekap per Cabang</button>
+          <button class="tab-btn" data-tab="tabTrend" onclick="switchTab('tabTrend')">Perbandingan &amp; Tren Periode</button>
+        </div>
+
+        <div id="tabCategory" class="tab-panel active">
+          <div class="sub-section-head">
+            <div>
+              <h4 class="sub-section-title">Rekap BS per Category</h4>
+              <span class="sub-section-desc" id="catPeriodHint">Perbandingan produksi, bad stock, dan tren % BS 3 bulan terakhir</span>
+            </div>
+            <span class="hist-legend-pill" id="histMonthsPill">Riwayat 3 Bulan: -</span>
+          </div>
+          <div class="table-wrap" style="margin-bottom:24px;">
+            <table id="catTable" class="grouped-table">
+              <thead id="catHead"></thead>
+              <tbody id="catBody"></tbody>
+              <tfoot id="catFoot"></tfoot>
+            </table>
+          </div>
+
+          <div class="sub-section-head">
+            <div>
+              <h4 class="sub-section-title">Rekap BS per Sub Category</h4>
+              <span class="sub-section-desc">Rincian bad stock per sub-kategori beserta perbandingan % BS 3 bulan terakhir</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="subCatTable" class="grouped-table">
+              <thead id="subCatHead"></thead>
+              <tbody id="subCatBody"></tbody>
+              <tfoot id="subCatFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div id="tabItem" class="tab-panel">
+          <div class="table-toolbar">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="text" id="searchItem" placeholder="Cari kode atau nama item..." oninput="onItemsFilterChange()" />
+              <select id="filterCat" onchange="onItemsFilterChange()">
+                <option value="">Semua Kategori</option>
+              </select>
+              <label style="display:inline-flex; align-items:center; gap:5px; font-size:13px;">
+                <input type="checkbox" id="onlyBS" onchange="onItemsFilterChange()" /> Hanya yang ada BS
+              </label>
+              <label style="display:inline-flex; align-items:center; gap:5px; font-size:13px; color:#dc2626; font-weight:600;">
+                <input type="checkbox" id="onlyOver2" onchange="onItemsFilterChange()" /> Hanya BS &gt; 2%
+              </label>
+            </div>
+            <span id="itemCountLabel" style="font-size:12px; color:#64748b;"></span>
+          </div>
+          <div class="table-wrap table-wrap-paged">
+            <table id="itemTable">
+              <thead>
+                <tr>
+                  <th style="width:52px;">No</th>
+                  <th onclick="sortItems('productCode')">Kode</th>
+                  <th onclick="sortItems('productName')">Nama Item</th>
+                  <th onclick="sortItems('category')">Category</th>
+                  <th onclick="sortItems('subCategory')">Sub Category</th>
+                  <th>UOM</th>
+                  <th class="num" onclick="sortItems('qtyIn')">Produksi</th>
+                  <th class="num" onclick="sortItems('qtySold')">Terjual</th>
+                  <th class="num" onclick="sortItems('qtyBS')">Bad Stock</th>
+                  <th class="num" onclick="sortItems('bsRatioInPct')">Persentase</th>
+                </tr>
+              </thead>
+              <tbody id="itemBody"></tbody>
+            </table>
+          </div>
+          <div id="itemPagination" class="pagination-bar no-print"></div>
+        </div>
+
+        <div id="tabBranch" class="tab-panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Kode</th>
+                  <th>Nama Cabang</th>
+                  <th>Gudang Outlet</th>
+                  <th>Periode Data</th>
+                  <th class="num">Qty Masuk</th>
+                  <th class="num">Qty Terjual</th>
+                  <th class="num">Qty BS</th>
+                  <th class="num">Menu &gt; 2%</th>
+                  <th class="num">% BS (vs Masuk)</th>
+                </tr>
+              </thead>
+              <tbody id="branchBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tabTrend" class="tab-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:12px; color:#64748b; flex-wrap:wrap; gap:6px;">
+            <span>Pilih cepat per bulan/minggu atau ubah tanggal secara bebas — grafik langsung berubah otomatis.</span>
+            <span id="compareModeHint"></span>
+          </div>
+
+          <div class="compare-donut-grid">
+            <div class="donut-panel">
+              <div class="donut-panel-head" style="flex-direction:column; align-items:stretch; gap:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <strong style="font-size:14px;" id="lblPanelLeft">Periode 1</strong>
+                  <select id="quickPresetLeft" onchange="applyQuickPreset('left')" style="flex:1; max-width:240px;"></select>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center; justify-content:flex-end;">
+                  <input type="date" id="cmpRngL1" onchange="onManualDateChange('left')" />
+                  <span style="font-size:12px; color:#64748b;">s/d</span>
+                  <input type="date" id="cmpRngL2" onchange="onManualDateChange('left')" />
+                </div>
+              </div>
+              <div class="donut-canvas-box"><canvas id="donutLeftCanvas"></canvas></div>
+              <table class="donut-legend-table">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th class="num">Qty BS</th>
+                    <th class="num">Percentage</th>
+                    <th class="num">% BS (Masuk)</th>
+                  </tr>
+                </thead>
+                <tbody id="donutLeftBody"></tbody>
+                <tfoot id="donutLeftFoot"></tfoot>
+              </table>
+            </div>
+
+            <div class="donut-panel">
+              <div class="donut-panel-head" style="flex-direction:column; align-items:stretch; gap:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <strong style="font-size:14px;" id="lblPanelRight">Periode 2</strong>
+                  <select id="quickPresetRight" onchange="applyQuickPreset('right')" style="flex:1; max-width:240px;"></select>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center; justify-content:flex-end;">
+                  <input type="date" id="cmpRngR1" onchange="onManualDateChange('right')" />
+                  <span style="font-size:12px; color:#64748b;">s/d</span>
+                  <input type="date" id="cmpRngR2" onchange="onManualDateChange('right')" />
+                </div>
+              </div>
+              <div class="donut-canvas-box"><canvas id="donutRightCanvas"></canvas></div>
+              <table class="donut-legend-table">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th class="num">Qty BS</th>
+                    <th class="num">Percentage</th>
+                    <th class="num">% BS (Masuk)</th>
+                  </tr>
+                </thead>
+                <tbody id="donutRightBody"></tbody>
+                <tfoot id="donutRightFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="padding:14px; margin-bottom:16px;">
+            <div class="card-title trend-card-head">
+              <div class="trend-title-group">
+                <span id="trendChartTitle">Tren Qty BS &amp; Persentase BS (%) per Bulan</span>
+                <span id="trendRangeBadge" class="ym-strip-count"></span>
+              </div>
+              <div class="trend-period-controls no-print">
+                <label for="trendLimitSelect">Tampilkan:</label>
+                <select id="trendLimitSelect" onchange="onTrendPeriodFilterChange()">
+                  <option value="3">3 Bulan Terakhir</option>
+                  <option value="6" selected>6 Bulan Terakhir</option>
+                  <option value="9">9 Bulan Terakhir</option>
+                  <option value="12">12 Bulan Terakhir (1 Tahun)</option>
+                  <option value="year">Tahun Aktif (Jan–Des)</option>
+                  <option value="custom">Pilih Rentang Bulan...</option>
+                  <option value="all">Semua Bulan</option>
+                </select>
+                <div id="trendCustomRangeWrap" class="trend-custom-range" style="display:none;">
+                  <select id="trendFromYm" onchange="onTrendCustomRangeChange()" title="Dari Bulan"></select>
+                  <span>s/d</span>
+                  <select id="trendToYm" onchange="onTrendCustomRangeChange()" title="Sampai Bulan"></select>
+                </div>
+              </div>
+            </div>
+            <div class="chart-wrap" style="height:260px;"><canvas id="trendQtyChart"></canvas></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Bulan</th>
+                  <th>Periode Data</th>
+                  <th class="num">Produksi (Qty In)</th>
+                  <th class="num">Qty Terjual</th>
+                  <th class="num">Bad Stock (Qty BS)</th>
+                  <th class="num">% BS (vs Masuk)</th>
+                  <th class="num">Selisih % vs Bulan Lalu</th>
+                  <th>Update Terakhir</th>
+                </tr>
+              </thead>
+              <tbody id="trendBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ==================== LAYER 2: UPLOAD & SYNC DATA ESB ==================== -->
+  <main class="container" id="layerUpload" style="display:none;">
+    <div style="margin-bottom:16px;">
+      <h2 style="margin:0 0 4px; font-size:18px;">Pusat Upload Dokumen &amp; Sync API ESB</h2>
+      <p style="margin:0; font-size:13px; color:#64748b;">
+        Gunakan <strong>Upload Dokumen</strong> untuk closing bulanan seluruh cabang, atau <strong>Sync API ESB</strong> untuk monitoring periode bulan berjalan per cabang.
+      </p>
+    </div>
+
+    <div class="upload-grid">
+      <!-- Card 1: Upload File Export ESB -->
+      <div class="card">
+        <div class="card-title">1. Upload Dokumen Export ESB (.zip / .xlsx / .csv)</div>
+        <p style="font-size:13px; color:#475569; margin:0 0 14px;">
+          Cocok untuk <strong>closing 1 bulan penuh / All Branch</strong>. Sistem otomatis memecah per cabang dari kolom <code>Branch</code> di dalam file Excel.
+        </p>
+        <div class="import-fields">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <label class="file-box" style="border-style:solid;">
+              <strong>Periode Bulan Laporan</strong>
+              <input type="month" id="uploadMonthInput" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;" />
+            </label>
+            <label class="file-box" style="border-style:solid;">
+              <strong>Cabang (Cadangan)</strong>
+              <select id="uploadBranchSelect" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;"></select>
+            </label>
+          </div>
+          <label class="file-box">
+            <strong>File A — Sales Recapitulation Detail / File BS (.zip / .xlsx / .csv)</strong>
+            <span>Export dari ESB dengan Sales Type: <b>Sales, Non Sales</b> (otomatis pisah Sales &amp; BS)</span>
+            <input type="file" id="fileBS" accept=".zip,.xlsx,.xls,.csv" />
+          </label>
+          <label class="file-box">
+            <strong>File B — Stock Movement Report (.zip / .xlsx / .csv)</strong>
+            <span>Otomatis filter khusus lokasi <b>Outlet</b>, kurangi <b>Simple Transfer Out</b>, dan ambil <b>Qty Balance</b></span>
+            <input type="file" id="fileIn" accept=".zip,.xlsx,.xls,.csv" />
+          </label>
+        </div>
+        <div id="importStatus" style="font-size:13px; font-weight:600; color:#0f766e; margin-top:12px;"></div>
+        <div style="margin-top:14px; display:flex; justify-content:flex-end;">
+          <button class="btn btn-primary" onclick="processImportedFiles()">Upload &amp; Proses Dokumen</button>
+        </div>
+      </div>
+
+      <!-- Card 2: Sync Live via API ESB -->
+      <div class="card">
+        <div class="card-title">2. Tarik Langsung via API ESB Core</div>
+        <p style="font-size:13px; color:#475569; margin:0 0 14px;">
+          Khusus monitoring <strong>periode bulan berjalan</strong> per 1 cabang menggunakan akun ESB masing-masing. Untuk data bulan sebelumnya gunakan <strong>Upload Dokumen</strong> di samping.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <label class="file-box" style="border-style:solid;">
+            <strong>1. Pilih Cabang yang Akan Ditarik</strong>
+            <select id="syncBranchSelect" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;"></select>
+          </label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <label class="file-box" style="border-style:solid;">
+              <strong>Tanggal Mulai (Bulan Ini)</strong>
+              <input type="date" id="startInput" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;" />
+            </label>
+            <label class="file-box" style="border-style:solid;">
+              <strong>Tanggal Akhir (Maks. Hari Ini)</strong>
+              <input type="date" id="endInput" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;" />
+            </label>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <label class="file-box" style="border-style:solid;">
+              <strong>Username ESB Core</strong>
+              <input type="text" id="esbUserInput" placeholder="Masukkan username ESB Anda" autocomplete="username" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;" />
+            </label>
+            <label class="file-box" style="border-style:solid;">
+              <strong>Password ESB Core</strong>
+              <input type="password" id="esbPassInput" placeholder="Masukkan password ESB" autocomplete="current-password" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;" />
+            </label>
+          </div>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; color:#334155; margin-top:2px;">
+            <input type="checkbox" id="forceSyncChk" /> Tarik ulang paksa (abaikan cache harian jika ada revisi/backdate bulan berjalan)
+          </label>
+        </div>
+        <div id="syncStatus" style="font-size:13px; font-weight:600; color:#0f766e; margin-top:12px;"></div>
+        <div style="margin-top:14px; display:flex; justify-content:flex-end;">
+          <button id="syncBtn" class="btn btn-secondary" onclick="syncData()">Tarik Data via API ESB</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="notifModal" class="notif-overlay" style="display:none;" onclick="if(event.target===this)closeNotifModal()">
+    <div class="notif-card" role="dialog" aria-modal="true">
+      <div id="notifIcon" class="notif-icon notif-icon-ok">✓</div>
+      <h3 id="notifTitle" class="notif-title">Proses Berhasil</h3>
+      <p id="notifSubtitle" class="notif-subtitle"></p>
+      <div id="notifDetails" class="notif-details" style="display:none;"></div>
+      <div class="notif-actions">
+        <button type="button" id="notifPrimaryBtn" class="btn btn-primary" onclick="closeNotifModal()">Lihat Laporan</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="status-toast"></div>
+  <script src="app.js?v=20261223"></script>
+</body>
+</html>

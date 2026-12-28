@@ -1,0 +1,11 @@
+{
+  "telegram_bot_token": "",
+  "default_month": "",
+  "pics": {
+    "123456789": {
+      "name": "Admin HO",
+      "role": "admin",
+      "branches": ["ALL"]
+    }
+  }
+}

@@ -1,0 +1,82 @@
+[
+  {
+    "branchID": 1,
+    "branchCode": "HOF",
+    "branchName": "HEAD OFFICE"
+  },
+  {
+    "branchID": 15,
+    "branchCode": "SAIP",
+    "branchName": "Pabrik Saimen"
+  },
+  {
+    "branchID": 5,
+    "branchCode": "SAID",
+    "branchName": "Saimen Bengkulu - Padang Jati"
+  },
+  {
+    "branchID": 6,
+    "branchCode": "SAIE",
+    "branchName": "Saimen Jambi - Bangko"
+  },
+  {
+    "branchID": 13,
+    "branchCode": "SAIM",
+    "branchName": "Saimen Jambi - Meranti"
+  },
+  {
+    "branchID": 4,
+    "branchCode": "SAIC",
+    "branchName": "Saimen Jambi - Muara Bungo"
+  },
+  {
+    "branchID": 2,
+    "branchCode": "SAIA",
+    "branchName": "Saimen Jambi - Pasar"
+  },
+  {
+    "branchID": 9,
+    "branchCode": "SAIH",
+    "branchName": "Saimen Jambi - Simpang Rimbo"
+  },
+  {
+    "branchID": 3,
+    "branchCode": "SAIB",
+    "branchName": "Saimen Jambi - Sipin"
+  },
+  {
+    "branchID": 10,
+    "branchCode": "SAIJ",
+    "branchName": "Saimen Jambi - Talang Banjar"
+  },
+  {
+    "branchID": 8,
+    "branchCode": "SAIG",
+    "branchName": "Saimen Jambi - Tebo"
+  },
+  {
+    "branchID": 11,
+    "branchCode": "SAIK",
+    "branchName": "Saimen Jambi - Trona"
+  },
+  {
+    "branchID": 7,
+    "branchCode": "SAIF",
+    "branchName": "Saimen Riau - Tembilahan"
+  },
+  {
+    "branchID": 14,
+    "branchCode": "SMTR",
+    "branchName": "SAIMEN TRAINING"
+  },
+  {
+    "branchID": 12,
+    "branchCode": "SAIL",
+    "branchName": "Sim - Monda"
+  },
+  {
+    "branchID": 16,
+    "branchCode": "PBKC",
+    "branchName": "XXXX"
+  }
+]
